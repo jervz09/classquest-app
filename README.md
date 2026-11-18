@@ -199,3 +199,9 @@ Follow the complete [deployment runbook](docs/deployment.md) for migration order
 ## Current scope
 
 The complete MVP loop and initial production-hardening pass are ready. All migrations have been applied to the hosted project. The next release step is configuring Vercel environments and validating a Preview deployment before production promotion.
+
+## Integer Ace integration
+
+The Integer Ace integration adds versioned offline content releases at `/teacher/integer-ace`. A teacher can select an existing quiz, optionally provide lesson JSON, publish a release, and share the generated QR/manual sync code with the Integer Ace Flutter app.
+
+Apply `supabase/migrations/20261118000000_integer_ace_integration.sql` before using this page. The migration adds persistent student profiles, release manifests, non-expiring sync codes, and idempotent offline attempt synchronization. Integer Ace uses Supabase anonymous student sessions; enable anonymous sign-in in Supabase Auth and provide the mobile app with `SUPABASE_URL` and `SUPABASE_ANON_KEY` through Dart defines.
