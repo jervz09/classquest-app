@@ -17,3 +17,12 @@ export type ClassActionState = {
 };
 
 export const initialClassState: ClassActionState = { status: "idle" };
+
+export type StudentPairingActionState = {
+  status: "idle" | "error";
+  message?: string;
+  code?: string;
+  expiresAt?: string;
+};
+
+export const initialStudentPairingState: StudentPairingActionState = { status: "idle" };

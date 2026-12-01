@@ -2,48 +2,33 @@
 
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
-import { integerAceReleaseSchema, type IntegerAceReleaseActionState } from "@/lib/validations/integer-ace";
+import { revalidatePath } from "next/cache";
+import { integerAceReleaseAssignmentSchema, type IntegerAceReleaseActionState, type IntegerAceReleaseAssignmentActionState } from "@/lib/validations/integer-ace";
+import { mathQuestReleaseSchema, parseReleaseGradeLevels, parseReleaseLessons, parseReleaseTopics } from "@/lib/validations/mathquest-release";
+import type { IntegerAceDb } from "@/lib/integer-ace/db";
 import { formValues, logActionError, requireActionUser } from "./shared";
-
-type ReleaseLesson = {
-  id: string;
-  title: string;
-  description?: string;
-  content?: string;
-  order: number;
-};
-
-function parseLessons(value: string | undefined): ReleaseLesson[] {
-  if (!value) return [];
-  const parsed: unknown = JSON.parse(value);
-  if (!Array.isArray(parsed)) throw new Error("Lessons must be a JSON array");
-  return parsed.map((item, index) => {
-    if (!item || typeof item !== "object") throw new Error("Each lesson must be an object");
-    const lesson = item as Record<string, unknown>;
-    if (typeof lesson.title !== "string" || !lesson.title.trim()) throw new Error("Each lesson needs a title");
-    return {
-      id: typeof lesson.id === "string" && lesson.id.trim() ? lesson.id : `lesson-${index + 1}`,
-      title: lesson.title.trim(),
-      description: typeof lesson.description === "string" ? lesson.description : undefined,
-      content: typeof lesson.content === "string" ? lesson.content : undefined,
-      order: index,
-    };
-  });
-}
 
 export async function publishIntegerAceReleaseAction(
   _state: IntegerAceReleaseActionState,
   formData: FormData,
 ): Promise<IntegerAceReleaseActionState> {
   const fields = formValues(formData);
-  const parsed = integerAceReleaseSchema.safeParse(fields);
+  const parsed = mathQuestReleaseSchema.safeParse(fields);
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message, fields };
 
-  let lessons: ReleaseLesson[];
+  let content: {
+    gradeLevels: number[];
+    topics: ReturnType<typeof parseReleaseTopics>;
+    lessons: ReturnType<typeof parseReleaseLessons>;
+  };
   try {
-    lessons = parseLessons(parsed.data.lessonsJson);
+    content = {
+      gradeLevels: parseReleaseGradeLevels(parsed.data.gradeLevels),
+      topics: parseReleaseTopics(parsed.data.topicsJson, parsed.data.subjectId),
+      lessons: parseReleaseLessons(parsed.data.lessonsJson, parsed.data.subjectId),
+    };
   } catch (error) {
-    return { status: "error", message: error instanceof Error ? error.message : "Invalid lessons JSON", fields };
+    return { status: "error", message: error instanceof Error ? error.message : "Invalid release content", fields };
   }
 
   const { supabase, user } = await requireActionUser();
@@ -74,15 +59,26 @@ export async function publishIntegerAceReleaseAction(
   });
 
   const manifest = {
-    schemaVersion: 1,
-    appId: "integer_ace",
+    schemaVersion: 2,
+    appId: "mathquest",
     teacher: { id: user.id, name: profile?.full_name ?? "Teacher" },
-    lessons,
+    subjects: [{
+      id: parsed.data.subjectId,
+      title: parsed.data.subjectTitle,
+      description: parsed.data.subjectDescription || undefined,
+      gradeLevels: content.gradeLevels,
+      available: true,
+      order: 0,
+    }],
+    topics: content.topics,
+    lessons: content.lessons,
     quizzes: [{
       id: quiz.id,
       title: quiz.title,
       description: quiz.description,
       subject: quiz.subject,
+      subjectId: parsed.data.subjectId,
+      topicId: content.topics[0]?.id,
       questions,
     }],
   };
@@ -90,7 +86,7 @@ export async function publishIntegerAceReleaseAction(
   const checksum = createHash("sha256").update(serializedManifest).digest("hex");
   const releaseId = randomUUID();
   const code = `IA-${parsed.data.version.replaceAll(".", "-")}-${randomBytes(5).toString("hex").toUpperCase()}`;
-  const db = supabase as any;
+  const db = supabase as unknown as IntegerAceDb;
   const { error: releaseError } = await db.from("integer_ace_releases").insert({
     id: releaseId,
     teacher_id: user.id,
@@ -110,4 +106,36 @@ export async function publishIntegerAceReleaseAction(
     return { status: "error", message: "The release was saved but its sync code could not be created", fields };
   }
   redirect(`/teacher/integer-ace?published=${encodeURIComponent(code)}`);
+}
+
+export async function assignIntegerAceReleaseAction(
+  releaseId: string,
+  _state: IntegerAceReleaseAssignmentActionState,
+  formData: FormData,
+): Promise<IntegerAceReleaseAssignmentActionState> {
+  const parsed = integerAceReleaseAssignmentSchema.safeParse(Object.fromEntries(formData.entries()));
+  if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message };
+
+  const { supabase, user } = await requireActionUser();
+  const db = supabase as unknown as IntegerAceDb;
+  const { error } = await db.from("integer_ace_release_assignments").insert({
+    release_id: releaseId,
+    class_id: parsed.data.classId,
+    teacher_id: user.id,
+  });
+  if (error) {
+    const duplicate = error.code === "23505";
+    logActionError("integer-ace.release.assign", error, { releaseId, classId: parsed.data.classId, userId: user.id });
+    return { status: "error", message: duplicate ? "This release is already assigned to that class" : "We couldn't assign the release" };
+  }
+  revalidatePath("/teacher/integer-ace");
+  return { status: "idle", message: "Release assigned to class" };
+}
+
+export async function removeIntegerAceReleaseAssignment(assignmentId: string) {
+  const { supabase, user } = await requireActionUser();
+  const db = supabase as unknown as IntegerAceDb;
+  const { error } = await db.from("integer_ace_release_assignments").delete().eq("id", assignmentId);
+  if (error) logActionError("integer-ace.release.unassign", error, { assignmentId, userId: user.id });
+  revalidatePath("/teacher/integer-ace");
 }

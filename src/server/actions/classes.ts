@@ -1,8 +1,16 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { redirect } from "next/navigation";
-import { createClassSchema, joinClassSchema, type ClassActionState } from "@/lib/validations/class";
+import { createClassSchema, joinClassSchema, type ClassActionState, type StudentPairingActionState } from "@/lib/validations/class";
 import { formValues, logActionError, requireActionUser } from "./shared";
+
+const pairingAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function createPairingCode() {
+  const bytes = randomBytes(8);
+  return `MQ-P-${Array.from(bytes, (byte) => pairingAlphabet[byte % pairingAlphabet.length]).join("")}`;
+}
 
 export async function createClassAction(_state: ClassActionState, formData: FormData): Promise<ClassActionState> {
   const values = formValues(formData);
@@ -29,4 +37,24 @@ export async function joinClassAction(_state: ClassActionState, formData: FormDa
     return { status: "error", message, fields: { code: parsed.data.code } };
   }
   redirect(`/student/classes/${data[0].id}?joined=1`);
+}
+
+export async function createStudentPairingCodeAction(
+  classId: string,
+  _state: StudentPairingActionState,
+  _formData: FormData,
+): Promise<StudentPairingActionState> {
+  void _state;
+  void _formData;
+  const { supabase, user } = await requireActionUser();
+  const { data, error } = await supabase
+    .from("student_pairing_codes")
+    .insert({ teacher_id: user.id, class_id: classId, code: createPairingCode() })
+    .select("code, expires_at")
+    .single();
+  if (error || !data) {
+    logActionError("class.student-pairing.create", error, { classId, userId: user.id });
+    return { status: "error", message: "We couldn't create a student pairing code" };
+  }
+  return { status: "idle", message: "Pairing code created. Have the student scan it now.", code: data.code, expiresAt: data.expires_at };
 }

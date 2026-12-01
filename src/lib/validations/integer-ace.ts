@@ -1,11 +1,8 @@
+import { mathQuestReleaseSchema } from "./mathquest-release";
 import { z } from "zod";
 
-export const integerAceReleaseSchema = z.object({
-  quizId: z.uuid(),
-  version: z.string().trim().regex(/^\d+\.\d+\.\d+$/, "Use semantic versioning such as 1.0.0"),
-  title: z.string().trim().min(1).max(160),
-  lessonsJson: z.string().trim().optional(),
-});
+// Kept as an alias so existing imports and the legacy route remain stable.
+export const integerAceReleaseSchema = mathQuestReleaseSchema;
 
 export type IntegerAceReleaseActionState = {
   status: "idle" | "error";
@@ -14,3 +11,14 @@ export type IntegerAceReleaseActionState = {
 };
 
 export const initialIntegerAceReleaseState: IntegerAceReleaseActionState = { status: "idle" };
+
+export const integerAceReleaseAssignmentSchema = z.object({
+  classId: z.uuid(),
+});
+
+export type IntegerAceReleaseAssignmentActionState = {
+  status: "idle" | "error";
+  message?: string;
+};
+
+export const initialIntegerAceReleaseAssignmentState: IntegerAceReleaseAssignmentActionState = { status: "idle" };
