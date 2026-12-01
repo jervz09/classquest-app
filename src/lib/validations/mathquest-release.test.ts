@@ -42,6 +42,15 @@ describe("MathQuest release validation", () => {
     ]);
   });
 
+  it("accepts lesson PDF asset metadata within the upload limit", () => {
+    const lessons = parseReleaseLessons(JSON.stringify([{ title: "Number Lines", asset: { path: "teacher-1/lesson.pdf", mimeType: "application/pdf", size: 1024 } }]), "integers");
+    expect(lessons[0].asset).toMatchObject({ path: "teacher-1/lesson.pdf", mimeType: "application/pdf", size: 1024 });
+  });
+
+  it("rejects an oversized lesson image", () => {
+    expect(() => parseReleaseLessons(JSON.stringify([{ title: "Number Lines", asset: { path: "teacher-1/lesson.png", mimeType: "image/png", size: 6 * 1024 * 1024 } }]), "integers")).toThrow("image is too large");
+  });
+
   it("rejects grade levels outside the supported range", () => {
     expect(() => parseReleaseGradeLevels("0, 13")).toThrow("Grade levels");
   });

@@ -21,9 +21,13 @@ The teacher release form at `/teacher/integer-ace` keeps its legacy route for co
 - Teachers create topics and lessons with guided cards, add/remove buttons, and plain-language labels. The browser creates the JSON manifest behind the scenes; teachers do not need to edit JSON.
 - Lesson notes can be written directly in the form or uploaded as a plain-text `.txt` or Markdown `.md` file, then reviewed and edited before publishing.
 - Lesson objectives are optional arrays of non-empty strings.
+- Lessons may include one PDF or image asset. Questionnaires may include one image per question.
+- Assets are stored in the `mathquest-assets` Supabase bucket under the teacher's user folder. The bucket accepts PDFs and JPG/PNG/WebP images; upload policies restrict writes to teachers.
 - The selected quiz must belong to the signed-in teacher.
 
 The action validates and normalizes the content before writing the manifest. The browser form displays a human-readable summary before the teacher submits it. The generated JSON remains an internal storage and sync format for the offline app.
+
+During sync, Integer Ace downloads release assets into its local app storage before saving the release. Lesson PDFs open through the mobile PDF viewer; question images use the local cached file. This keeps the lesson and questionnaire available after the student goes offline.
 
 ## Compatibility and storage
 

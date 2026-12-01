@@ -478,6 +478,7 @@ export type Database = {
           correct_answer: string
           created_at: string
           id: string
+          image_path: string | null
           order_index: number
           points: number
           question_text: string
@@ -490,6 +491,7 @@ export type Database = {
           correct_answer: string
           created_at?: string
           id?: string
+          image_path?: string | null
           order_index: number
           points?: number
           question_text: string
@@ -502,6 +504,7 @@ export type Database = {
           correct_answer?: string
           created_at?: string
           id?: string
+          image_path?: string | null
           order_index?: number
           points?: number
           question_text?: string

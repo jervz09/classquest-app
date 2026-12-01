@@ -3,11 +3,13 @@
 import { useActionState, useMemo, useState } from "react";
 import { Plus, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { uploadMathQuestAsset } from "@/lib/integer-ace/client-assets";
+import type { MathQuestAsset } from "@/lib/integer-ace/assets";
 import { initialIntegerAceReleaseState, type IntegerAceReleaseActionState } from "@/lib/validations/integer-ace";
 
 type Quiz = { id: string; title: string };
 type TopicDraft = { title: string; description: string };
-type LessonDraft = { title: string; topicIndex: string; description: string; content: string; objectives: string[] };
+type LessonDraft = { title: string; topicIndex: string; description: string; content: string; objectives: string[]; asset?: MathQuestAsset };
 
 const inputClass = "mt-2 w-full rounded-xl border bg-background px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const sectionClass = "space-y-5 rounded-2xl border bg-muted/20 p-5 sm:p-6";
@@ -50,6 +52,7 @@ export function IntegerAceReleaseForm({ action, quizzes }: {
     topicId: topics[Number(lesson.topicIndex)] ? slugify(topics[Number(lesson.topicIndex)].title, `${subjectId}-topic-${Number(lesson.topicIndex) + 1}`) : undefined,
     title: lesson.title, description: lesson.description, content: lesson.content,
     learningObjectives: lesson.objectives.filter((objective) => objective.trim()),
+    asset: lesson.asset ? { path: lesson.asset.path, mimeType: lesson.asset.mimeType, size: lesson.asset.size, name: lesson.asset.name } : undefined,
   }))), [lessons, subjectId, topics]);
 
   function updateTopic(index: number, patch: Partial<TopicDraft>) {
@@ -71,6 +74,16 @@ export function IntegerAceReleaseForm({ action, quizzes }: {
     const reader = new FileReader();
     reader.onload = () => updateLesson(index, { content: typeof reader.result === "string" ? reader.result : "" });
     reader.readAsText(file);
+  }
+  async function uploadLessonMedia(index: number, file: File | undefined) {
+    if (!file) return;
+    setStateMessage(null);
+    try {
+      const asset = await uploadMathQuestAsset(file, "lesson");
+      updateLesson(index, { asset });
+    } catch (error) {
+      setStateMessage(error instanceof Error ? error.message : "The lesson file could not be uploaded.");
+    }
   }
   const [stateMessage, setStateMessage] = useState<string | null>(null);
 
@@ -113,6 +126,8 @@ export function IntegerAceReleaseForm({ action, quizzes }: {
         <label className="mt-4 block text-sm font-medium" htmlFor={`lesson-description-${index}`}>Short explanation<textarea id={`lesson-description-${index}`} required rows={3} value={lesson.description} onChange={(event) => updateLesson(index, { description: event.target.value })} className={inputClass} placeholder="Explain what students will understand after this lesson." /></label>
         <label className="mt-4 block text-sm font-medium" htmlFor={`lesson-content-${index}`}>Lesson notes <span className="font-normal text-muted-foreground">(optional)</span><textarea id={`lesson-content-${index}`} rows={4} value={lesson.content} onChange={(event) => updateLesson(index, { content: event.target.value })} className={inputClass} placeholder="Add examples, reminders, or a short teaching story." /></label>
         <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm font-medium text-primary"><Upload className="size-4" />Upload lesson notes<input type="file" accept=".txt,.md,text/plain,text/markdown" className="sr-only" onChange={(event) => { uploadLessonNotes(index, event.target.files?.[0]); event.currentTarget.value = ""; }} /><span className="font-normal text-muted-foreground">(.txt or .md)</span></label>
+        <label className="mt-3 flex cursor-pointer items-center gap-2 text-sm font-medium text-primary"><Upload className="size-4" />Attach PDF or lesson image<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp,.pdf" className="sr-only" onChange={(event) => { void uploadLessonMedia(index, event.target.files?.[0]); event.currentTarget.value = ""; }} /><span className="font-normal text-muted-foreground">PDF up to 20 MB, image up to 5 MB</span></label>
+        {lesson.asset ? <div className="flex items-center justify-between gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm"><span className="truncate"><span className="font-medium">Attached:</span> {lesson.asset.name ?? lesson.asset.mimeType}</span><Button type="button" variant="ghost" size="sm" onClick={() => updateLesson(index, { asset: undefined })}>Remove</Button></div> : null}
         <fieldset className="mt-4"><legend className="text-sm font-medium">What should students be able to do?</legend><div className="mt-2 space-y-2">{lesson.objectives.map((objective, objectiveIndex) => <div key={`objective-${index}-${objectiveIndex}`} className="flex items-center gap-2"><label className="sr-only" htmlFor={`objective-${index}-${objectiveIndex}`}>Learning goal {objectiveIndex + 1}</label><input id={`objective-${index}-${objectiveIndex}`} value={objective} onChange={(event) => updateLesson(index, { objectives: lesson.objectives.map((item, itemIndex) => itemIndex === objectiveIndex ? event.target.value : item) })} className={inputClass.replace("mt-2 ", "flex-1 ")} placeholder="Compare positive and negative numbers" />{lesson.objectives.length > 1 ? <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove learning goal ${objectiveIndex + 1}`} onClick={() => updateLesson(index, { objectives: lesson.objectives.filter((_, itemIndex) => itemIndex !== objectiveIndex) })}><Trash2 /></Button> : null}</div>)}</div><Button type="button" variant="ghost" size="sm" className="mt-2" onClick={() => updateLesson(index, { objectives: [...lesson.objectives, ""] })}><Plus />Add learning goal</Button></fieldset>
       </article>)}</div>
     </section>

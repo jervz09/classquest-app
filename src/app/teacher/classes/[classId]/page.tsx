@@ -5,8 +5,9 @@ import { CopyCodeButton } from "@/components/classes/copy-code-button";
 import { StudentPairingPanel } from "@/components/classes/student-pairing-panel";
 import { oneRelation } from "@/lib/supabase/relations";
 import { createClient } from "@/lib/supabase/server";
+import type { RoutePageWithSearchParams } from "@/types/next-app";
 
-export default async function TeacherClassPage({ params, searchParams }: PageProps<"/teacher/classes/[classId]">) {
+export default async function TeacherClassPage({ params, searchParams }: RoutePageWithSearchParams<{ classId: string }>) {
   const { classId } = await params; const created = (await searchParams).created === "1"; const supabase = await createClient();
   const [{ data: classItem }, { data: members }, { data: assignments }, { data: pairingCodes }] = await Promise.all([
     supabase.from("classes").select("id, name, section, subject, class_code, created_at").eq("id", classId).single(),

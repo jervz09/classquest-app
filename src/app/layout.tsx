@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import type { RootLayoutProps } from "@/types/next-app";
 
 export const metadata: Metadata = {
   title: { default: "ClassQuest", template: "%s | ClassQuest" },
   description: "Turn lessons into quests with classroom quizzes, XP, achievements, and friendly competition.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html
       lang="en"

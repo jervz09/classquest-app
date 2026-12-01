@@ -1,4 +1,15 @@
 import { z } from "zod";
+import { MAX_IMAGE_BYTES, MAX_PDF_BYTES } from "../integer-ace/assets";
+
+const assetSchema = z.object({
+  path: z.string().trim().min(1).max(500),
+  mimeType: z.enum(["application/pdf", "image/jpeg", "image/png", "image/webp"]),
+  size: z.coerce.number().int().positive().max(20 * 1024 * 1024),
+  name: z.string().trim().max(255).optional(),
+}).superRefine((asset, context) => {
+  const limit = asset.mimeType === "application/pdf" ? MAX_PDF_BYTES : MAX_IMAGE_BYTES;
+  if (asset.size > limit) context.addIssue({ code: "custom", message: `The ${asset.mimeType === "application/pdf" ? "PDF" : "image"} is too large` });
+});
 
 const subjectIdSchema = z
   .string()
@@ -35,6 +46,7 @@ export type ReleaseLesson = {
   description?: string;
   content?: string;
   learningObjectives: string[];
+  asset?: z.infer<typeof assetSchema>;
   order: number;
 };
 
@@ -97,6 +109,7 @@ export function parseReleaseLessons(value: string | undefined, subjectId: string
       description: typeof item.description === "string" ? item.description.trim() : undefined,
       content: typeof item.content === "string" ? item.content : undefined,
       learningObjectives,
+      asset: item.asset && typeof item.asset === "object" && !Array.isArray(item.asset) ? assetSchema.parse(item.asset) : undefined,
       order: index,
     };
   });

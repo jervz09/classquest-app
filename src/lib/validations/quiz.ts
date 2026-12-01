@@ -13,10 +13,11 @@ export const questionSchema = z.discriminatedUnion("questionType", [
     questionType: z.literal("multiple_choice"), questionText: z.string().trim().min(3).max(2000),
     points: z.coerce.number().int().min(1).max(100), correctAnswer: z.string().trim().min(1),
     choice1: z.string().trim().min(1), choice2: z.string().trim().min(1), choice3: z.string().trim().optional(), choice4: z.string().trim().optional(),
+    imagePath: z.string().trim().max(500).optional(),
   }).refine((value) => [value.choice1, value.choice2, value.choice3, value.choice4].filter(Boolean).includes(value.correctAnswer), { message: "Correct answer must exactly match one choice", path: ["correctAnswer"] })
     .refine((value) => { const choices = [value.choice1, value.choice2, value.choice3, value.choice4].filter((choice): choice is string => Boolean(choice)); return new Set(choices.map((choice) => choice.toLowerCase())).size === choices.length; }, { message: "Choices must be unique", path: ["choice2"] }),
   z.object({
-    questionType: z.literal("true_false"), questionText: z.string().trim().min(3).max(2000), points: z.coerce.number().int().min(1).max(100), correctAnswer: z.enum(["true", "false"]),
+    questionType: z.literal("true_false"), questionText: z.string().trim().min(3).max(2000), points: z.coerce.number().int().min(1).max(100), correctAnswer: z.enum(["true", "false"]), imagePath: z.string().trim().max(500).optional(),
   }),
 ]);
 

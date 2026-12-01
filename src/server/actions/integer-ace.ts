@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { integerAceReleaseAssignmentSchema, type IntegerAceReleaseActionState, type IntegerAceReleaseAssignmentActionState } from "@/lib/validations/integer-ace";
 import { mathQuestReleaseSchema, parseReleaseGradeLevels, parseReleaseLessons, parseReleaseTopics } from "@/lib/validations/mathquest-release";
 import type { IntegerAceDb } from "@/lib/integer-ace/db";
+import { MATHQUEST_ASSET_BUCKET } from "@/lib/integer-ace/assets";
 import { formValues, logActionError, requireActionUser } from "./shared";
 
 export async function publishIntegerAceReleaseAction(
@@ -32,10 +33,16 @@ export async function publishIntegerAceReleaseAction(
   }
 
   const { supabase, user } = await requireActionUser();
+  const invalidLessonAsset = content.lessons.find((lesson) => lesson.asset && !lesson.asset.path.startsWith(`${user.id}/`));
+  if (invalidLessonAsset) return { status: "error", message: "One lesson attachment does not belong to this teacher", fields };
+  const lessonContent = content.lessons.map((lesson) => lesson.asset ? {
+    ...lesson,
+    asset: { ...lesson.asset, url: supabase.storage.from(MATHQUEST_ASSET_BUCKET).getPublicUrl(lesson.asset.path).data.publicUrl },
+  } : lesson);
   const { data: profile } = await supabase.from("profiles").select("full_name").eq("id", user.id).single();
   const { data: quiz, error: quizError } = await supabase
     .from("quizzes")
-    .select("id, title, description, subject, questions(id, question_text, question_type, choices, correct_answer, points, order_index)")
+    .select("id, title, description, subject, questions(id, question_text, question_type, choices, correct_answer, points, order_index, image_path)")
     .eq("id", parsed.data.quizId)
     .eq("teacher_id", user.id)
     .single();
@@ -45,8 +52,12 @@ export async function publishIntegerAceReleaseAction(
     return { status: "error", message: "We couldn't find that quiz", fields };
   }
 
+  const invalidQuestionAsset = (quiz.questions ?? []).find((question) => question.image_path && !question.image_path.startsWith(`${user.id}/`));
+  if (invalidQuestionAsset) return { status: "error", message: "One questionnaire image does not belong to this teacher", fields };
+
   const questions = [...(quiz.questions ?? [])].sort((a, b) => a.order_index - b.order_index).map((question) => {
     const options = Array.isArray(question.choices) ? question.choices : question.question_type === "true_false" ? ["true", "false"] : [];
+    const imageUrl = question.image_path ? supabase.storage.from(MATHQUEST_ASSET_BUCKET).getPublicUrl(question.image_path).data.publicUrl : undefined;
     return {
       id: question.id,
       question: question.question_text,
@@ -55,6 +66,8 @@ export async function publishIntegerAceReleaseAction(
       correctAnswer: question.correct_answer,
       points: question.points,
       order: question.order_index,
+      image: imageUrl,
+      imageAsset: question.image_path ? { path: question.image_path, url: imageUrl, mimeType: "image/*" } : undefined,
     };
   });
 
@@ -71,7 +84,7 @@ export async function publishIntegerAceReleaseAction(
       order: 0,
     }],
     topics: content.topics,
-    lessons: content.lessons,
+    lessons: lessonContent,
     quizzes: [{
       id: quiz.id,
       title: quiz.title,

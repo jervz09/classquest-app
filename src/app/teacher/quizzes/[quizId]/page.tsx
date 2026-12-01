@@ -5,8 +5,9 @@ import { AssignmentForm } from "@/components/quizzes/quiz-forms";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { assignQuizAction, deleteQuestionAction, reorderQuestionAction, togglePublishAction } from "@/server/actions/quizzes";
+import type { RoutePageWithSearchParams } from "@/types/next-app";
 
-export default async function QuizDetailPage({ params, searchParams }: PageProps<"/teacher/quizzes/[quizId]">) {
+export default async function QuizDetailPage({ params, searchParams }: RoutePageWithSearchParams<{ quizId: string }>) {
   const { quizId } = await params; const query = await searchParams; const supabase = await createClient(); const { data: { user } } = await supabase.auth.getUser();
   const [{ data: quiz }, { data: questions }, { data: classes }, { data: assignments }] = await Promise.all([
     supabase.from("quizzes").select("id, title, description, subject, difficulty, game_mode, is_published").eq("id", quizId).single(),

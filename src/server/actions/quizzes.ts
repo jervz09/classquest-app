@@ -36,8 +36,11 @@ export async function saveQuestionAction(quizId: string, questionId: string | nu
   const parsed = questionSchema.safeParse(fields);
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Check the question", fields };
   const { supabase, user } = await requireActionUser();
+  if (parsed.data.imagePath && !parsed.data.imagePath.startsWith(`${user.id}/`)) {
+    return { status: "error", message: "The question image does not belong to this teacher", fields };
+  }
   const choices = parsed.data.questionType === "multiple_choice" ? [parsed.data.choice1, parsed.data.choice2, parsed.data.choice3, parsed.data.choice4].filter((value): value is string => Boolean(value)) : null;
-  const payload = { question_text: parsed.data.questionText, question_type: parsed.data.questionType, choices, correct_answer: parsed.data.correctAnswer, points: parsed.data.points };
+  const payload = { question_text: parsed.data.questionText, question_type: parsed.data.questionType, choices, correct_answer: parsed.data.correctAnswer, points: parsed.data.points, image_path: parsed.data.imagePath || null };
   let error;
   if (questionId) ({ error } = await supabase.from("questions").update(payload).eq("id", questionId).eq("quiz_id", quizId));
   else {

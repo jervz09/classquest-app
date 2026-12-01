@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { xpForLevel } from "@/lib/game/progression";
 import { createClient } from "@/lib/supabase/server";
+import type { RoutePageProps } from "@/types/next-app";
 
 type AttemptReviewRow = {
   question_id: string;
@@ -16,7 +17,7 @@ type AttemptReviewRow = {
   order_index: number;
 };
 
-export default async function StudentResultPage({ params }: PageProps<"/student/results/[attemptId]">) {
+export default async function StudentResultPage({ params }: RoutePageProps<{ attemptId: string }>) {
   const { attemptId } = await params;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

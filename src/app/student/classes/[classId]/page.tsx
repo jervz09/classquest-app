@@ -3,8 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
+import type { RoutePageWithSearchParams } from "@/types/next-app";
 
-export default async function StudentClassPage({ params, searchParams }: PageProps<"/student/classes/[classId]">) {
+export default async function StudentClassPage({ params, searchParams }: RoutePageWithSearchParams<{ classId: string }>) {
   const { classId } = await params;
   const joined = (await searchParams).joined === "1";
   const supabase = await createClient();

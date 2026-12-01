@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { QuizGame } from "@/components/game/quiz-game";
 import { createClient } from "@/lib/supabase/server";
 import { submitQuizAction } from "@/server/actions/gameplay";
+import type { RoutePageProps } from "@/types/next-app";
 
 type AssignmentQuestionRow = {
   id: string;
@@ -13,7 +14,7 @@ type AssignmentQuestionRow = {
   game_mode: "classic" | "time_attack" | "survival";
 };
 
-export default async function AssignmentGamePage({ params }: PageProps<"/student/assignments/[assignmentId]">) {
+export default async function AssignmentGamePage({ params }: RoutePageProps<{ assignmentId: string }>) {
   const { assignmentId } = await params;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
