@@ -17,12 +17,13 @@ The teacher release form at `/teacher/integer-ace` keeps its legacy route for co
 
 - Version uses semantic versioning, for example `2.0.0`.
 - Subject IDs use lowercase slug format, for example `fractions` or `integer-operations`.
-- Grade levels are comma-separated integers from 1 through 12.
-- Topics and lessons must be JSON arrays; each item must have a title.
+- Grade levels are selected with simple grade buttons from 1 through 12.
+- Teachers create topics and lessons with guided cards, add/remove buttons, and plain-language labels. The browser creates the JSON manifest behind the scenes; teachers do not need to edit JSON.
+- Lesson notes can be written directly in the form or uploaded as a plain-text `.txt` or Markdown `.md` file, then reviewed and edited before publishing.
 - Lesson objectives are optional arrays of non-empty strings.
 - The selected quiz must belong to the signed-in teacher.
 
-The action validates and normalizes the content before writing the manifest. The browser form displays a preview of the schema v2 package before the teacher submits it.
+The action validates and normalizes the content before writing the manifest. The browser form displays a human-readable summary before the teacher submits it. The generated JSON remains an internal storage and sync format for the offline app.
 
 ## Compatibility and storage
 
